@@ -177,6 +177,17 @@ temporarily turn off scanning (Play Store -> profile -> Play Protect ->
 settings -> "Scan apps with Play Protect"). HeyLink requests no SMS, call,
 payment or accessibility permissions.
 
+The script `scripts/phone-install.ps1` does the adb part for a connected phone:
+it disables the install verifier and installs the APK.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\phone-install.ps1
+```
+
+After a sideloaded install, Android may also hide special access behind
+"Restricted settings": Settings -> Apps -> HeyLink -> menu -> "Allow restricted
+settings", before notification access can be enabled.
+
 To rebuild the signed release APK:
 
 ```powershell
