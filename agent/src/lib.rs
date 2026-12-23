@@ -6,6 +6,7 @@ pub mod crypto;
 pub mod daemon;
 pub mod discovery;
 pub mod handshake;
+pub mod qr;
 pub mod transfer;
 pub mod util;
 pub mod wifi;

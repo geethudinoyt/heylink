@@ -125,6 +125,7 @@ class PeerSession(
         val nonce: ByteArray,
         val paired: Boolean,
         val pairingOpen: Boolean,
+        val listenPort: Int,
     )
 
     fun start() {
@@ -264,6 +265,7 @@ class PeerSession(
         .put("caps", JSONArray().put("file").put("clipboard").put("pair"))
         .put("pub", base64(container.identity.publicPoint))
         .put("nonce", base64(myNonce))
+        .put("listenPort", container.settings.lastListenPort)
 
     private suspend fun parseHello(json: JSONObject): RemoteHello {
         if (json.optString("t") == "error") {
@@ -308,6 +310,7 @@ class PeerSession(
             nonce = nonce,
             paired = json.optBoolean("paired", false),
             pairingOpen = json.optBoolean("pairingOpen", false),
+            listenPort = json.optInt("listenPort", 0),
         )
     }
 
@@ -489,6 +492,9 @@ class PeerSession(
 
     private fun storePeer() {
         val remote = remoteHello ?: return
+        // When we accepted the connection, the peer's source port is
+        // ephemeral; use the listening port it advertised instead.
+        val port = if (remotePort > 0) remotePort else remote.listenPort
         container.trustStore.put(
             PeerRecord(
                 id = peerId,
@@ -497,8 +503,8 @@ class PeerSession(
                 publicKey = remote.publicKeyBase64,
                 fingerprint = HlpCrypto.sha256Hex(remote.publicPoint),
                 pairedAt = System.currentTimeMillis(),
-                lastHost = if (remotePort > 0) address else null,
-                lastPort = remotePort,
+                lastHost = if (port > 0 && address.isNotBlank()) address else null,
+                lastPort = port,
             ),
         )
     }

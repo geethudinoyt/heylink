@@ -86,7 +86,8 @@ Initiator -> Responder:
 ```json
 {"t":"hello","v":1,"id":"0123456789abcdef","name":"My PC",
  "platform":"windows","caps":["file","clipboard","pair"],
- "pub":"<base64 uncompressed P-256 point>","nonce":"<base64 32 random bytes>"}
+ "pub":"<base64 uncompressed P-256 point>","nonce":"<base64 32 random bytes>",
+ "listenPort":47820}
 ```
 
 Responder -> Initiator (same shape) plus:
@@ -97,6 +98,8 @@ Responder -> Initiator (same shape) plus:
 
 - `paired` - the responder already trusts the initiator's public key.
 - `pairingOpen` - the responder accepts a pairing request right now.
+- `listenPort` - the sender's TCP listening port (0 if it has none). Peers
+  store `ip:listenPort` instead of the ephemeral source port of the socket.
 
 ### Key derivation
 

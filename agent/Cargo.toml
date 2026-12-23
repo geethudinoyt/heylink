@@ -12,12 +12,14 @@ arboard = "3"
 base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
 dirs = "5"
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts"] }
 hex = "0.4"
 hkdf = "0.12"
 hmac = "0.12"
 p256 = { version = "0.13", features = ["ecdh"] }
 qrcode = "0.14"
 rand = "0.8"
+rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

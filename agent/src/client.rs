@@ -1,4 +1,4 @@
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{bail, Context, Result};
 use serde_json::json;
 use std::{
     io::{self, Write},
@@ -11,7 +11,7 @@ use std::{
 use crate::{
     config::{self, Config, Peer, PeerStore},
     crypto::{self, Identity},
-    discovery, handshake, transfer, util,
+    discovery, handshake, qr, transfer, util,
     wire::Connection,
 };
 
@@ -216,30 +216,39 @@ fn resolve_send_target(to: &str, identity: &Identity, peers: &PeerStore) -> Resu
     if to.contains(':') {
         return Ok(to.to_string());
     }
-    if let Some(peer) = peers.find(to) {
-        if let Some(addr) = &peer.last_addr {
-            return Ok(addr.clone());
+    let known = peers.find(to);
+
+    // Prefer a fresh discovery answer over a possibly stale saved address.
+    if let Ok(found) = discovery::discover_for(Duration::from_secs(4), &identity.id) {
+        let match_id = known.map(|peer| peer.id.as_str());
+        if let Some(device) = found.iter().find(|device| {
+            Some(device.id.as_str()) == match_id || device.name.eq_ignore_ascii_case(to)
+        }) {
+            return Ok(device.addr.to_string());
         }
-        let found = discovery::discover_for(Duration::from_secs(4), &identity.id)
-            .context("discovery unavailable; use --to <ip[:port]>")?;
-        if let Some(found) = found.iter().find(|d| d.id == peer.id) {
-            return Ok(found.addr.to_string());
-        }
-        bail!(
-            "no address for {}; run it once with --to <ip[:port]>",
-            peer.name
-        );
     }
-    let found = discovery::discover_for(Duration::from_secs(4), &identity.id)
-        .context("discovery unavailable; use --to <ip[:port]>")?;
-    let device = found
-        .iter()
-        .find(|d| d.id == to || d.name.eq_ignore_ascii_case(to))
-        .with_context(|| format!("no device named {to} found"))?;
-    Ok(device.addr.to_string())
+
+    let Some(peer) = known else {
+        bail!("no device named {to} found; check `heylink devices` or pass --to <ip[:port]>");
+    };
+    if let Some(addr) = &peer.last_addr {
+        return Ok(addr.clone());
+    }
+    bail!(
+        "no address for {}; run it once with --to <ip[:port]>",
+        peer.name
+    );
 }
 
 pub fn send(paths: Vec<PathBuf>, to: &str) -> Result<()> {
+    send_with(paths, to, &mut prompt_pin)
+}
+
+pub fn send_with(
+    paths: Vec<PathBuf>,
+    to: &str,
+    confirm: &mut dyn FnMut(&str) -> bool,
+) -> Result<()> {
     let config = Config::load()?;
     let identity = Identity::load_or_create()?;
     let mut peers = PeerStore::load()?;
@@ -248,13 +257,12 @@ pub fn send(paths: Vec<PathBuf>, to: &str) -> Result<()> {
     println!("connecting to {target} ...");
     let stream = connect(&target)?;
     let mut conn = Connection::new(stream)?;
-    let mut confirm = prompt_pin;
     let info = handshake::handshake_initiator(
         &mut conn,
         &identity,
         &config.device_name,
         &peers,
-        &mut confirm,
+        confirm,
         None,
     )?;
 
@@ -503,114 +511,22 @@ fn local_ip() -> Option<String> {
     socket.local_addr().ok().map(|addr| addr.ip().to_string())
 }
 
-fn qr_matrix(data: &str) -> Result<(usize, Vec<bool>)> {
-    let code = qrcode::QrCode::with_error_correction_level(data.as_bytes(), qrcode::EcLevel::L)
-        .map_err(|err| anyhow!("QR generation failed: {err}"))?;
-    let width = code.width();
-    let modules = code
-        .to_colors()
-        .into_iter()
-        .map(|color| color == qrcode::Color::Dark)
-        .collect();
-    Ok((width, modules))
+pub enum PairEvent {
+    Paired { name: String, id: String },
+    Failed(String),
 }
 
-fn qr_dark(
-    modules: &[bool],
-    width: usize,
-    quiet: usize,
-    x: usize,
-    y: usize,
-) -> bool {
-    if x < quiet || y < quiet || x >= width + quiet || y >= width + quiet {
-        return false;
-    }
-    modules[(y - quiet) * width + (x - quiet)]
+pub struct PairQrSession {
+    pub uri: String,
+    pub port: u16,
+    pub events: std::sync::mpsc::Receiver<PairEvent>,
 }
 
-fn render_qr_unicode(data: &str) -> Result<String> {
-    let (width, modules) = qr_matrix(data)?;
-    let quiet = 4usize;
-    let total = width + quiet * 2;
-    let mut out = String::new();
-    // Black modules on a white background, whatever the terminal theme is.
-    out.push_str("\x1b[30;47m");
-    let mut y = 0;
-    while y < total {
-        for x in 0..total {
-            let top = qr_dark(&modules, width, quiet, x, y);
-            let bottom = qr_dark(&modules, width, quiet, x, y + 1);
-            out.push(match (top, bottom) {
-                (true, true) => '\u{2588}',
-                (true, false) => '\u{2580}',
-                (false, true) => '\u{2584}',
-                (false, false) => ' ',
-            });
-        }
-        out.push('\n');
-        y += 2;
-    }
-    out.push_str("\x1b[0m");
-    Ok(out)
-}
-
-fn render_qr_ascii(data: &str) -> Result<String> {
-    let (width, modules) = qr_matrix(data)?;
-    let quiet = 4usize;
-    let total = width + quiet * 2;
-    let mut out = String::new();
-    out.push_str("\x1b[30;47m");
-    for y in 0..total {
-        for x in 0..total {
-            if qr_dark(&modules, width, quiet, x, y) {
-                out.push_str("##");
-            } else {
-                out.push_str("  ");
-            }
-        }
-        out.push('\n');
-    }
-    out.push_str("\x1b[0m");
-    Ok(out)
-}
-
-/// The Windows console may be on a legacy code page (437 by default), which
-/// would mangle the block characters. Switch to UTF-8 just while printing.
-#[cfg(windows)]
-fn with_utf8_console<F: FnOnce() -> R, R>(f: F) -> R {
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GetConsoleOutputCP() -> u32;
-        fn SetConsoleOutputCP(code_page: u32) -> i32;
-    }
-    let previous = unsafe { GetConsoleOutputCP() };
-    if previous != 0 && previous != 65001 {
-        unsafe {
-            SetConsoleOutputCP(65001);
-        }
-    }
-    let result = f();
-    use std::io::Write;
-    let _ = std::io::stdout().flush();
-    if previous != 0 && previous != 65001 {
-        unsafe {
-            SetConsoleOutputCP(previous);
-        }
-    }
-    result
-}
-
-#[cfg(not(windows))]
-fn with_utf8_console<F: FnOnce() -> R, R>(f: F) -> R {
-    f()
-}
-
-/// One-time QR pairing: prints a code, waits for exactly one phone, and
-/// accepts it only if it proves it scanned the code (one-time token).
-pub fn pair_qr(port: Option<u16>, ip_override: Option<String>, ascii: bool) -> Result<()> {
+/// Starts a one-time QR pairing listener. The QR contains the address, this
+/// PC's key fingerprint and a one-time token; the caller displays it.
+pub fn start_pair_qr(port: Option<u16>, ip_override: Option<String>) -> Result<PairQrSession> {
     let config = Config::load()?;
     let identity = Identity::load_or_create()?;
-    let mut peers = PeerStore::load()?;
 
     let port = port.unwrap_or(config.port);
     let listener = TcpListener::bind(("0.0.0.0", port))
@@ -629,46 +545,77 @@ pub fn pair_qr(port: Option<u16>, ip_override: Option<String>, ascii: bool) -> R
         "heylink://pair?v=1&addr={ip}:{actual_port}&fp={fingerprint}&token={token}"
     );
 
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let outcome = (|| -> Result<(String, String)> {
+            let (stream, peer_addr) = listener.accept()?;
+            let mut conn = Connection::new(stream)?;
+            let mut deny_pin = |_pin: &str| false;
+            let mut peers = PeerStore::load()?;
+            let info = handshake::handshake_responder(
+                &mut conn,
+                &identity,
+                &config.device_name,
+                &mut peers,
+                true,
+                &mut deny_pin,
+                Some(&token),
+            )?;
+            let existing = peers.find_by_id(&info.id).cloned();
+            peers.upsert(Peer {
+                id: info.id.clone(),
+                name: info.name.clone(),
+                platform: info.platform.clone(),
+                public_b64: info.public_b64.clone(),
+                fingerprint: crypto::fingerprint(&info.public_b64)?,
+                added_at: existing.as_ref().map(|p| p.added_at).unwrap_or_else(util::now),
+                last_seen: util::now(),
+                last_addr: existing
+                    .and_then(|p| p.last_addr)
+                    .or_else(|| Some(format!("{}:47820", peer_addr.ip()))),
+            });
+            peers.save()?;
+            Ok((info.name, info.id))
+        })();
+        match outcome {
+            Ok((name, id)) => {
+                let _ = tx.send(PairEvent::Paired { name, id });
+            }
+            Err(err) => {
+                let _ = tx.send(PairEvent::Failed(format!("{err:#}")));
+            }
+        }
+    });
+
+    Ok(PairQrSession {
+        uri,
+        port: actual_port,
+        events: rx,
+    })
+}
+
+/// One-time QR pairing: prints a code, waits for exactly one phone, and
+/// accepts it only if it proves it scanned the code (one-time token).
+pub fn pair_qr(port: Option<u16>, ip_override: Option<String>, ascii: bool) -> Result<()> {
+    let session = start_pair_qr(port, ip_override)?;
     println!("HeyLink one-time pairing\n");
     if ascii {
-        println!("{}", render_qr_ascii(&uri)?);
+        println!("{}", qr::render_ascii(&session.uri)?);
     } else {
-        let qr = render_qr_unicode(&uri)?;
-        with_utf8_console(|| println!("{qr}"));
+        let rendered = qr::render_unicode(&session.uri)?;
+        qr::with_utf8_console(|| println!("{rendered}"));
     }
     println!("If the QR code does not scan, paste this into the app:");
-    println!("  {uri}\n");
+    println!("  {}\n", session.uri);
     println!("This code is valid for one connection only. Waiting for the phone ...");
 
-    let (stream, peer_addr) = listener.accept()?;
-    println!("incoming connection from {peer_addr}");
-    let mut conn = Connection::new(stream)?;
-    let mut deny_pin = |_pin: &str| false;
-    let info = handshake::handshake_responder(
-        &mut conn,
-        &identity,
-        &config.device_name,
-        &mut peers,
-        true,
-        &mut deny_pin,
-        Some(&token),
-    )?;
-
-    let existing = peers.find_by_id(&info.id).cloned();
-    peers.upsert(Peer {
-        id: info.id.clone(),
-        name: info.name.clone(),
-        platform: info.platform.clone(),
-        public_b64: info.public_b64.clone(),
-        fingerprint: crypto::fingerprint(&info.public_b64)?,
-        added_at: existing.as_ref().map(|p| p.added_at).unwrap_or_else(util::now),
-        last_seen: util::now(),
-        last_addr: existing
-            .and_then(|p| p.last_addr)
-            .or_else(|| Some(format!("{}:47820", peer_addr.ip()))),
-    });
-    peers.save()?;
-    println!("paired with {} ({})", info.name, info.id);
-    println!("Next: run `heylink serve` on this PC and keep the phone app running.");
-    Ok(())
+    match session.events.recv() {
+        Ok(PairEvent::Paired { name, id }) => {
+            println!("paired with {name} ({id})");
+            println!("Next: run `heylink serve` on this PC and keep the phone app running.");
+            Ok(())
+        }
+        Ok(PairEvent::Failed(err)) => bail!("pairing failed: {err}"),
+        Err(_) => bail!("pairing stopped"),
+    }
 }

@@ -15,6 +15,7 @@ pub struct PeerInfo {
     pub platform: String,
     pub public_b64: String,
     pub caps: Vec<String>,
+    pub listen_port: u16,
 }
 
 fn platform() -> &'static str {
@@ -54,6 +55,7 @@ fn parse_hello(value: &Value) -> Result<(PeerInfo, Vec<u8>)> {
                 .collect()
         })
         .unwrap_or_default();
+    let listen_port = value["listenPort"].as_u64().unwrap_or(0).min(65535) as u16;
     Ok((
         PeerInfo {
             id,
@@ -61,6 +63,7 @@ fn parse_hello(value: &Value) -> Result<(PeerInfo, Vec<u8>)> {
             platform,
             public_b64,
             caps,
+            listen_port,
         },
         nonce,
     ))
@@ -97,7 +100,13 @@ pub fn verify_qr_proof(pair_key: &[u8], token: &str, proof: &str) -> bool {
     crypto::verify_hmac_b64(pair_key, &message, proof)
 }
 
-fn hello_value(identity: &Identity, name: &str, nonce: &[u8], extra: Value) -> Value {
+fn hello_value(
+    identity: &Identity,
+    name: &str,
+    nonce: &[u8],
+    listen_port: u16,
+    extra: Value,
+) -> Value {
     let mut value = json!({
         "t": "hello",
         "v": 1,
@@ -107,6 +116,7 @@ fn hello_value(identity: &Identity, name: &str, nonce: &[u8], extra: Value) -> V
         "caps": ["file", "clipboard", "pair"],
         "pub": identity.public_b64,
         "nonce": crypto::b64(nonce),
+        "listenPort": listen_port,
     });
     if let (Some(obj), Some(extra)) = (value.as_object_mut(), extra.as_object()) {
         for (k, v) in extra {
@@ -127,7 +137,13 @@ pub fn handshake_initiator(
     qr_token: Option<&str>,
 ) -> Result<PeerInfo> {
     let initiator_nonce = crypto::random_bytes(32);
-    conn.write_json(&hello_value(identity, display_name, &initiator_nonce, json!({})))?;
+    conn.write_json(&hello_value(
+        identity,
+        display_name,
+        &initiator_nonce,
+        0,
+        json!({}),
+    ))?;
 
     let response = conn.read_json()?;
     if response["t"] == "error" {
@@ -262,6 +278,7 @@ pub fn handshake_responder(
         identity,
         display_name,
         &responder_nonce,
+        0,
         json!({"paired": known.is_some(), "pairingOpen": pairing_open}),
     ))?;
 

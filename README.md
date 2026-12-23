@@ -47,14 +47,15 @@ docs/      protocol, architecture, roadmap
 
 ## Install from a terminal
 
-Windows agent, pick one:
+Windows agent and desktop app, pick one:
 
 ```powershell
-npm install -g heylink                                       # from the public npm registry
+npm install -g heylink                                       # CLI from the public npm registry
 npm install -g D:\games\heymamas\packaging\npm                 # npm shim (from this repo)
-powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1  # copies to %LOCALAPPDATA%\HeyLink
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1  # GUI + CLI in %LOCALAPPDATA%\HeyLink
 cargo install --path .\agent                                   # Rust install into the cargo bin dir
 .\dist\heylink.exe --help                                      # or run the portable exe
+.\dist\heylink-gui.exe                                         # the desktop app (no terminal)
 ```
 
 Android:
@@ -70,14 +71,21 @@ irm https://raw.githubusercontent.com/geethudinoyt/heylink/main/scripts/install.
 ```
 
 Public downloads: https://github.com/geethudinoyt/heylink/releases
-(`heylink.exe`, `HeyLink-release.apk`, `HeyLink-release.aab`).
+(`heylink.exe`, `heylink-gui.exe`, `HeyLink-release.apk`, `HeyLink-release.aab`).
 
-`dist\` holds the ready-made products: `heylink.exe`, `HeyLink-release.apk`
-(sideload) and `HeyLink-release.aab` (Play Store upload).
+`dist\` holds the ready-made products: the CLI, the desktop app, the signed
+APK (sideload) and the AAB (Play Store upload).
 
 - npm: `heylink` is published -> `npm install -g heylink`
 - GitHub release: https://github.com/geethudinoyt/heylink/releases
 - Play Store: upload `dist\HeyLink-release.aab` from a developer account.
+
+About the other install styles people use on Linux/macOS: `curl ... | bash`,
+`brew` and `paru` are package-manager or installer-script specific to the app
+being installed. HeyLink is a native Windows app, so its equivalents are the
+PowerShell one-liner above, `npm install -g heylink`, or the portable exe.
+`bun install -g heylink` also works because the npm package is a normal npm
+package. There is no Homebrew tap or AUR package.
 
 To publish a new npm version, bump the version in
 `packaging/npm/package.json`, then:

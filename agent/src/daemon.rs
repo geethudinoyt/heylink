@@ -125,7 +125,7 @@ fn handle_connection(
     recent: clipboard::Recent,
     config: Config,
 ) -> Result<()> {
-    let remote = stream.peer_addr().ok().map(|addr| addr.to_string());
+    let remote_ip = stream.peer_addr().ok().map(|addr| addr.ip().to_string());
     let mut conn = Connection::new(stream)?;
 
     // The daemon has no UI, so it never accepts a new pairing on its own.
@@ -150,8 +150,14 @@ fn handle_connection(
         let mut store = peers.lock().unwrap();
         if let Some(stored) = store.peers.iter_mut().find(|p| p.id == peer.id) {
             stored.last_seen = util::now();
-            if let Some(addr) = &remote {
-                stored.last_addr = Some(addr.clone());
+            // Never store the peer's ephemeral source port: use the listening
+            // port it advertised, or keep what pairing already knows.
+            if let Some(ip) = &remote_ip {
+                if peer.listen_port > 0 {
+                    stored.last_addr = Some(format!("{ip}:{}", peer.listen_port));
+                } else if stored.last_addr.is_none() {
+                    stored.last_addr = Some(format!("{ip}:47820"));
+                }
             }
         }
         if let Err(err) = store.save() {
