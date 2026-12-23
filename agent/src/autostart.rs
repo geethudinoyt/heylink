@@ -11,10 +11,24 @@ use std::{
 const TASK_NAME: &str = "HeyLink";
 
 #[cfg(windows)]
+fn autostart_args(exe: &Path) -> &'static str {
+    if exe
+        .file_name()
+        .map(|name| name.to_string_lossy().to_lowercase().contains("gui"))
+        .unwrap_or(false)
+    {
+        "--background"
+    } else {
+        "serve"
+    }
+}
+
+#[cfg(windows)]
 fn install_task(exe: &Path) -> Result<()> {
     let action = format!(
-        "powershell -WindowStyle Hidden -NoProfile -Command \"& '{}' serve\"",
-        exe.display()
+        "powershell -WindowStyle Hidden -NoProfile -Command \"& '{}' {}\"",
+        exe.display(),
+        autostart_args(exe)
     );
     let status = Command::new("schtasks")
         .args([
@@ -52,7 +66,7 @@ fn startup_launcher() -> Result<PathBuf> {
 fn install_startup_launcher(exe: &Path) -> Result<()> {
     let dir = startup_dir()?;
     fs::create_dir_all(&dir)?;
-    let command = format!("\"{}\" serve", exe.display());
+    let command = format!("\"{}\" {}", exe.display(), autostart_args(exe));
     let escaped = command.replace('"', "\"\"");
     let script = format!(
         "Set shell = CreateObject(\"WScript.Shell\")\r\nshell.Run \"{escaped}\", 0, False\r\n"

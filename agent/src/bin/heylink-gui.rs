@@ -18,10 +18,20 @@ use std::{
 };
 
 fn main() -> eframe::Result<()> {
+    // Headless bridge mode: used by autostart and by the GUI's Start button.
+    if std::env::args().any(|arg| arg == "--background") {
+        if let Err(err) = heylink::daemon::run(None, false, false) {
+            eprintln!("{err:#}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([880.0, 760.0])
+            .with_inner_size([1100.0, 800.0])
             .with_min_inner_size([560.0, 480.0])
+            .with_maximized(true)
             .with_title("HeyLink"),
         ..Default::default()
     };
@@ -48,6 +58,8 @@ struct LinkApp {
     clipboard_edit: bool,
     send_peer: String,
     notifications: Vec<PhoneNotification>,
+    update_available: Arc<Mutex<Option<String>>>,
+    first_frame: bool,
 }
 
 impl LinkApp {
@@ -72,7 +84,9 @@ impl LinkApp {
         }
 
         let autostart_installed = autostart::is_installed().unwrap_or(false);
-        let mut app = Self {            device_name_edit: config.device_name.clone(),
+        let update_available: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+        let mut app = Self {
+            device_name_edit: config.device_name.clone(),
             port_edit: config.port.to_string(),
             clipboard_edit: config.clipboard_sync,
             config,
@@ -87,26 +101,25 @@ impl LinkApp {
             autostart_installed,
             send_peer: String::new(),
             notifications: Vec::new(),
+            update_available: update_available.clone(),
+            first_frame: true,
         };
         app.reload();
         app.start_daemon();
-        let events = app.events.clone();
-        thread::spawn(move || {
-            if let Ok(Some(tag)) = heylink::update::check() {
-                events.lock().unwrap().push(format!(
-                    "Update available: {tag} (you have {})",
-                    heylink::update::version()
-                ));
-            }
-        });
+        {
+            let shared = update_available;
+            let events = app.events.clone();
+            thread::spawn(move || {
+                if let Ok(Some(tag)) = heylink::update::check() {
+                    *shared.lock().unwrap() = Some(tag.clone());
+                    events
+                        .lock()
+                        .unwrap()
+                        .push(format!("Update available: {tag}"));
+                }
+            });
+        }
         app
-    }
-
-    fn cli_exe() -> Option<PathBuf> {
-        std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(|dir| dir.join("heylink.exe")))
-            .filter(|exe| exe.exists())
     }
 
     fn push_event(&self, text: impl Into<String>) {
@@ -121,12 +134,12 @@ impl LinkApp {
         if self.daemon.is_some() {
             return;
         }
-        let Some(exe) = Self::cli_exe() else {
-            self.push_event("heylink.exe was not found next to the desktop app");
+        let Ok(exe) = std::env::current_exe() else {
+            self.push_event("Could not locate the HeyLink executable");
             return;
         };
         match Command::new(exe)
-            .arg("serve")
+            .arg("--background")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -268,25 +281,18 @@ impl LinkApp {
     }
 
     fn toggle_autostart(&mut self) {
-        let Some(exe) = Self::cli_exe() else {
-            self.push_event("heylink.exe was not found next to the desktop app");
-            return;
-        };
-        let subcommand = if self.autostart_installed {
-            "uninstall"
+        let result = if self.autostart_installed {
+            autostart::uninstall()
         } else {
-            "install"
+            autostart::install()
         };
-        match Command::new(exe).args(["autostart", subcommand]).status() {
-            Ok(status) if status.success() => self.push_event(format!(
-                "Autostart {}",
-                if self.autostart_installed {
-                    "removed"
-                } else {
-                    "installed"
-                }
-            )),
-            _ => self.push_event("Autostart change failed"),
+        match result {
+            Ok(()) => self.push_event(if self.autostart_installed {
+                "Autostart removed"
+            } else {
+                "Autostart installed - the bridge runs at logon without a window"
+            }),
+            Err(err) => self.push_event(format!("Autostart change failed: {err:#}")),
         }
         self.reload();
     }
@@ -298,6 +304,10 @@ impl eframe::App for LinkApp {
         self.notifications = load_notifications();
         let running = self.daemon_running();
         ui.ctx().request_repaint_after(Duration::from_secs(1));
+        if self.first_frame {
+            self.first_frame = false;
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+        }
 
         let dropped: Vec<PathBuf> = ui.ctx().input(|input| {
             input
@@ -347,6 +357,35 @@ impl eframe::App for LinkApp {
                     self.start_pairing();
                 }
             });
+            let update = self.update_available.lock().unwrap().clone();
+            if let Some(tag) = update {
+                ui.horizontal(|ui| {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(220, 160, 0),
+                        format!("Update {tag} available"),
+                    );
+                    if ui.button("Update now").clicked() {
+                        let events = self.events.clone();
+                        let shared = self.update_available.clone();
+                        thread::spawn(move || {
+                            let line = match heylink::update::run(false) {
+                                Ok(outcome) if outcome.updated => {
+                                    *shared.lock().unwrap() = None;
+                                    format!(
+                                        "Updated to {} - close and reopen HeyLink",
+                                        outcome.latest
+                                    )
+                                }
+                                Ok(outcome) => {
+                                    format!("HeyLink is up to date ({})", outcome.latest)
+                                }
+                                Err(err) => format!("Update failed: {err:#}"),
+                            };
+                            events.lock().unwrap().push(line);
+                        });
+                    }
+                });
+            }
             ui.add_space(2.0);
             ui.label(format!(
                 "This PC: {}  ({})",
