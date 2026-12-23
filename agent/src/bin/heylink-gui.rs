@@ -72,8 +72,7 @@ impl LinkApp {
         }
 
         let autostart_installed = autostart::is_installed().unwrap_or(false);
-        let mut app = Self {
-            device_name_edit: config.device_name.clone(),
+        let mut app = Self {            device_name_edit: config.device_name.clone(),
             port_edit: config.port.to_string(),
             clipboard_edit: config.clipboard_sync,
             config,
@@ -91,6 +90,15 @@ impl LinkApp {
         };
         app.reload();
         app.start_daemon();
+        let events = app.events.clone();
+        thread::spawn(move || {
+            if let Ok(Some(tag)) = heylink::update::check() {
+                events.lock().unwrap().push(format!(
+                    "Update available: {tag} (you have {})",
+                    heylink::update::version()
+                ));
+            }
+        });
         app
     }
 
@@ -308,6 +316,7 @@ impl eframe::App for LinkApp {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 ui.heading("HeyLink");
+                ui.label(format!("v{}", heylink::update::version()));
                 ui.label("local-first clipboard and files");
             });
             ui.add_space(6.0);
@@ -387,6 +396,21 @@ impl eframe::App for LinkApp {
                         .clicked()
                     {
                         self.toggle_autostart();
+                    }
+                    if ui.button("Check for updates").clicked() {
+                        let events = self.events.clone();
+                        thread::spawn(move || {
+                            let line = match heylink::update::run(false) {
+                                Ok(outcome) if outcome.updated => {
+                                    format!("Updated to {} - restart HeyLink", outcome.latest)
+                                }
+                                Ok(outcome) => {
+                                    format!("HeyLink is up to date ({})", outcome.latest)
+                                }
+                                Err(err) => format!("Update failed: {err:#}"),
+                            };
+                            events.lock().unwrap().push(line);
+                        });
                     }
                 });
                 ui.separator();

@@ -211,6 +211,7 @@ heylink autostart install|uninstall|status
 heylink wifi join --ssid NAME --password PASS
                                  join the phone hotspot / Wi-Fi Direct network
 heylink status
+heylink update [--check]         update from the GitHub release
 heylink firewall                 add TCP 47820 and UDP 47821 rules (admin)
 ```
 

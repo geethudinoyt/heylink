@@ -1,6 +1,6 @@
 {
   "name": "heylink",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local-first clipboard and file bridge between Windows and Android",
   "license": "MIT",
   "os": [
@@ -33,3 +33,4 @@
     "url": "https://github.com/geethudinoyt/heylink/issues"
   }
 }
+

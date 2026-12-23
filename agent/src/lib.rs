@@ -8,6 +8,7 @@ pub mod discovery;
 pub mod handshake;
 pub mod qr;
 pub mod transfer;
+pub mod update;
 pub mod util;
 pub mod wifi;
 pub mod wire;

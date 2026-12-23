@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand};
-use heylink::{autostart, client, config, daemon, wifi};
+use heylink::{autostart, client, config, daemon, update, wifi};
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -92,6 +92,15 @@ enum Command {
     Status,
     /// Add Windows Firewall rules for the HeyLink ports (needs admin).
     Firewall,
+    /// Check for or install updates from the GitHub release.
+    Update {
+        /// Only check, do not download.
+        #[arg(long)]
+        check: bool,
+        /// Reinstall even if the version is the same.
+        #[arg(long)]
+        force: bool,
+    },
     /// Join the phone's hotspot or Wi-Fi Direct network (Windows).
     Wifi {
         #[command(subcommand)]
@@ -140,6 +149,7 @@ enum AutostartCommand {
 }
 
 fn main() -> anyhow::Result<()> {
+    update::cleanup_old_files();
     match Cli::parse().command {
         Command::Init => client::init(),
         Command::Setup => client::setup(),
@@ -207,5 +217,6 @@ fn main() -> anyhow::Result<()> {
                 dry_run,
             } => wifi::join(&ssid, &password, dry_run),
         },
+        Command::Update { check, force } => update::run_cli(check, force),
     }
 }
