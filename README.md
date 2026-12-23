@@ -62,6 +62,15 @@ Android:
 adb install -r .\dist\HeyLink-release.apk
 ```
 
+Or install straight from the internet (GitHub release):
+
+```powershell
+irm https://raw.githubusercontent.com/geethudinoyt/heylink/main/scripts/install.ps1 | iex
+```
+
+Public downloads: https://github.com/geethudinoyt/heylink/releases
+(`heylink.exe`, `HeyLink-release.apk`, `HeyLink-release.aab`).
+
 `dist\` holds the ready-made products: `heylink.exe`, `HeyLink-release.apk`
 (sideload) and `HeyLink-release.aab` (Play Store upload). Publishing needs
 your own accounts:

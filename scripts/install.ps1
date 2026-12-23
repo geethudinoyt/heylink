@@ -4,10 +4,23 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $PSScriptRoot
-$source = Join-Path $root "dist\heylink.exe"
-if (-not (Test-Path $source)) {
-    throw "dist\heylink.exe is missing. Build it first: cd agent; cargo build --release"
+
+# Works from a clone (uses dist\heylink.exe) and from the web one-liner:
+#   irm https://raw.githubusercontent.com/geethudinoyt/heylink/main/scripts/install.ps1 | iex
+$root = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { $null }
+$source = if ($root) { Join-Path $root "dist\heylink.exe" } else { $null }
+
+if (-not $source -or -not (Test-Path $source)) {
+    $url = "https://github.com/geethudinoyt/heylink/releases/latest/download/heylink.exe"
+    $source = Join-Path $env:TEMP "heylink-download.exe"
+    Write-Host "Downloading $url"
+    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    if ($curl) {
+        & $curl.Source -fsSL $url -o $source
+        if ($LASTEXITCODE -ne 0) { throw "download failed" }
+    } else {
+        Invoke-WebRequest -Uri $url -OutFile $source
+    }
 }
 
 $targetDir = Join-Path $env:LOCALAPPDATA "HeyLink"
