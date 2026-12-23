@@ -47,6 +47,7 @@ struct LinkApp {
     port_edit: String,
     clipboard_edit: bool,
     send_peer: String,
+    notifications: Vec<PhoneNotification>,
 }
 
 impl LinkApp {
@@ -86,6 +87,7 @@ impl LinkApp {
             show_settings: false,
             autostart_installed,
             send_peer: String::new(),
+            notifications: Vec::new(),
         };
         app.reload();
         app.start_daemon();
@@ -144,7 +146,9 @@ impl LinkApp {
         match child.try_wait() {
             Ok(Some(status)) => {
                 self.daemon = None;
-                self.push_event(format!("Bridge exited ({status})"));
+                self.push_event(format!(
+                    "Bridge exited ({status}) - another HeyLink instance may already be running"
+                ));
                 false
             }
             Ok(None) => true,
@@ -283,6 +287,7 @@ impl LinkApp {
 impl eframe::App for LinkApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.poll_pairing();
+        self.notifications = load_notifications();
         let running = self.daemon_running();
         ui.ctx().request_repaint_after(Duration::from_secs(1));
 
@@ -463,8 +468,34 @@ impl eframe::App for LinkApp {
             }
 
             ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.heading("Phone notifications");
+                if ui.button("Clear").clicked() {
+                    let _ = std::fs::remove_file(heylink::config::notifications_path());
+                    self.notifications.clear();
+                }
+            });
+            if self.notifications.is_empty() {
+                ui.label("Nothing yet. Enable notification access in the Android app.");
+            }
+            egui::ScrollArea::vertical()
+                .id_salt("notifications")
+                .max_height(150.0)
+                .show(ui, |ui| {
+                    for note in &self.notifications {
+                        ui.label(
+                            egui::RichText::new(format!("{} · {}", note.app, note.title)).strong(),
+                        );
+                        if !note.text.is_empty() {
+                            ui.label(&note.text);
+                        }
+                    }
+                });
+
+            ui.add_space(8.0);
             ui.heading("Activity");
             egui::ScrollArea::vertical()
+                .id_salt("activity")
                 .max_height(150.0)
                 .stick_to_bottom(true)
                 .show(ui, |ui| {
@@ -528,4 +559,31 @@ fn draw_qr(ui: &mut egui::Ui, data: &str) {
             }
         }
     }
+}
+
+#[derive(Clone)]
+struct PhoneNotification {
+    app: String,
+    title: String,
+    text: String,
+}
+
+fn load_notifications() -> Vec<PhoneNotification> {
+    let Ok(content) = std::fs::read_to_string(heylink::config::notifications_path()) else {
+        return Vec::new();
+    };
+    let mut list: Vec<PhoneNotification> = content
+        .lines()
+        .filter_map(|line| {
+            let value: serde_json::Value = serde_json::from_str(line).ok()?;
+            Some(PhoneNotification {
+                app: value["app"].as_str().unwrap_or("phone").to_string(),
+                title: value["title"].as_str().unwrap_or("").to_string(),
+                text: value["text"].as_str().unwrap_or("").to_string(),
+            })
+        })
+        .collect();
+    list.reverse();
+    list.truncate(20);
+    list
 }

@@ -4,6 +4,7 @@ A local-first bridge between a Windows laptop and an Android phone:
 
 - send files both ways (phone → PC and PC → phone),
 - sync the text clipboard both ways,
+- mirror phone notifications into the desktop app,
 - no account, no cloud, no internet connection,
 - pair once, then it reconnects over the local network and survives reboots.
 

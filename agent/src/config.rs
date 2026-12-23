@@ -47,6 +47,10 @@ pub fn parts_dir() -> PathBuf {
     home_dir().join("parts")
 }
 
+pub fn notifications_path() -> PathBuf {
+    home_dir().join("notifications.jsonl")
+}
+
 pub fn save_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

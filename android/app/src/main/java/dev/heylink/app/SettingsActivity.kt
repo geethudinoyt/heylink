@@ -1,8 +1,11 @@
 package dev.heylink.app
 
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import dev.heylink.app.databinding.ActivitySettingsBinding
@@ -35,6 +38,10 @@ class SettingsActivity : AppCompatActivity() {
         binding.pairingSwitch.isChecked = settings.allowPairing
         binding.receiveFolderText.text = TransferPaths.receiveDir(this).absolutePath
 
+        binding.openNotificationButton.setOnClickListener {
+            startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
         binding.saveButton.setOnClickListener {
             settings.deviceName = binding.deviceNameInput.text?.toString().orEmpty()
             settings.autostart = binding.autostartSwitch.isChecked
@@ -46,5 +53,16 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
             finish()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        binding.notificationStatus.setText(
+            if (NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)) {
+                R.string.notification_access_enabled
+            } else {
+                R.string.notification_access_disabled
+            },
+        )
     }
 }

@@ -752,6 +752,17 @@ class PeerSession(
         sendJson(JSONObject().put("t", "text").put("text", text))
     }
 
+    suspend fun sendNotification(app: String, title: String, text: String) {
+        sendJson(
+            JSONObject()
+                .put("t", "notify")
+                .put("app", app.take(64))
+                .put("title", title.take(256))
+                .put("text", text.take(2048))
+                .put("ts", System.currentTimeMillis() / 1000),
+        )
+    }
+
     suspend fun sendAck(xfer: String, received: Long) {
         sendJson(JSONObject().put("t", "file-ack").put("xfer", xfer).put("received", received))
     }

@@ -338,6 +338,21 @@ class SessionManager(
         }
     }
 
+    /** Mirrors a phone notification to every connected PC. */
+    fun broadcastNotification(app: String, title: String, text: String) {
+        scope.launch {
+            active.values.filter { it.isAuthenticated }.forEach { session ->
+                try {
+                    session.sendNotification(app, title, text)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Ignore a failing peer; the others still get it.
+                }
+            }
+        }
+    }
+
     fun sendToSession(sessionId: String, source: FileSource) {
         val session = active[sessionId]
         if (session == null || !session.isAuthenticated) {

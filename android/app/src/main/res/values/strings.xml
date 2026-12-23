@@ -46,6 +46,11 @@
     <string name="scan_prompt">Scan the QR code shown on your PC</string>
     <string name="scan_connecting">Pairing with %1$s…</string>
     <string name="invalid_pair_code">That is not a valid HeyLink pairing code</string>
+    <string name="notification_access">Phone notifications</string>
+    <string name="notification_access_enabled">Enabled - phone notifications are mirrored to the PC</string>
+    <string name="notification_access_disabled">Disabled</string>
+    <string name="open_notification_access">Open notification access</string>
+    <string name="notification_access_label">HeyLink notifications</string>
 
     <string name="no_connected_device">No connected device</string>
     <string name="choose_device">Choose a device</string>

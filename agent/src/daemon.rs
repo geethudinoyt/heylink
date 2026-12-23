@@ -236,6 +236,32 @@ fn handle_connection(
                     "text" => {
                         println!("[text] {}", message["text"].as_str().unwrap_or(""));
                     }
+                    "notify" => {
+                        let entry = json!({
+                            "app": message["app"].as_str().unwrap_or("phone"),
+                            "title": message["title"].as_str().unwrap_or(""),
+                            "text": message["text"].as_str().unwrap_or(""),
+                            "ts": message["ts"].as_u64().unwrap_or_else(util::now),
+                        });
+                        println!(
+                            "[notification] {}: {} - {}",
+                            entry["app"].as_str().unwrap_or(""),
+                            entry["title"].as_str().unwrap_or(""),
+                            entry["text"].as_str().unwrap_or("")
+                        );
+                        let path = config::notifications_path();
+                        if std::fs::metadata(&path).map(|m| m.len() > 1024 * 1024).unwrap_or(false) {
+                            let _ = std::fs::remove_file(&path);
+                        }
+                        if let Ok(mut file) = std::fs::OpenOptions::new()
+                            .create(true)
+                            .append(true)
+                            .open(&path)
+                        {
+                            use std::io::Write as _;
+                            let _ = writeln!(file, "{entry}");
+                        }
+                    }
                     "file-offer" => {
                         if config.auto_accept {
                             if let Err(err) =
