@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.HeyLink" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_teal</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/brand_teal_container</item>
+        <item name="colorOnPrimaryContainer">@color/brand_on_teal_container</item>
+        <item name="colorSecondary">@color/brand_amber</item>
+        <item name="colorOnSecondary">@color/brand_on_amber</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/status_bar_light</item>
+    </style>
+</resources>

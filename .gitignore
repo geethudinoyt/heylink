@@ -1,0 +1,32 @@
+# Rust
+agent/target/
+**/*.rs.bk
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+android/keystore.properties
+android/keystore/
+*.jks
+*.iml
+*.apk
+*.aab
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local Android/Rust toolchain used for building on this machine
+.toolchain/
+
+# Local test artifacts
+*.log
+
+# Built products and local npm credentials
+dist/
+packaging/npm/.npmrc
+packaging/npm/bin/heylink.exe

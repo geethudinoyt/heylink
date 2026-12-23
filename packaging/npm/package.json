@@ -1,0 +1,26 @@
+{
+  "name": "heylink",
+  "version": "0.1.0",
+  "description": "Local-first clipboard and file bridge between Windows and Android",
+  "license": "MIT",
+  "os": [
+    "win32"
+  ],
+  "bin": {
+    "heylink": "bin/heylink.js"
+  },
+  "files": [
+    "bin/heylink.js",
+    "bin/heylink.exe"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "clipboard",
+    "file-transfer",
+    "android",
+    "windows",
+    "local-first"
+  ]
+}

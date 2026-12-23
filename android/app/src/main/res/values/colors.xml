@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_teal">#00696D</color>
+    <color name="brand_teal_dark">#004F52</color>
+    <color name="brand_teal_container">#9CF1F5</color>
+    <color name="brand_on_teal_container">#002021</color>
+    <color name="brand_amber">#F2A03D</color>
+    <color name="brand_on_amber">#2B1700</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="ic_launcher_background">#00696D</color>
+</resources>
