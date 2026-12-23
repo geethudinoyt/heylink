@@ -1,6 +1,6 @@
 {
   "name": "heylink",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local-first clipboard and file bridge between Windows and Android",
   "license": "MIT",
   "os": [
@@ -11,7 +11,8 @@
   },
   "files": [
     "bin/heylink.js",
-    "bin/heylink.exe"
+    "bin/heylink.exe",
+    "README.md"
   ],
   "engines": {
     "node": ">=18"
@@ -22,5 +23,13 @@
     "android",
     "windows",
     "local-first"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/geethudinoyt/heylink.git"
+  },
+  "homepage": "https://github.com/geethudinoyt/heylink",
+  "bugs": {
+    "url": "https://github.com/geethudinoyt/heylink/issues"
+  }
 }

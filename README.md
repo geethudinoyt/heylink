@@ -75,7 +75,7 @@ Public downloads: https://github.com/geethudinoyt/heylink/releases
 `dist\` holds the ready-made products: `heylink.exe`, `HeyLink-release.apk`
 (sideload) and `HeyLink-release.aab` (Play Store upload).
 
-- npm: `heylink@0.1.0` is published -> `npm install -g heylink`
+- npm: `heylink` is published -> `npm install -g heylink`
 - GitHub release: https://github.com/geethudinoyt/heylink/releases
 - Play Store: upload `dist\HeyLink-release.aab` from a developer account.
 
