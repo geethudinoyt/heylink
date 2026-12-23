@@ -50,6 +50,7 @@ docs/      protocol, architecture, roadmap
 Windows agent, pick one:
 
 ```powershell
+npm install -g heylink                                       # from the public npm registry
 npm install -g D:\games\heymamas\packaging\npm                 # npm shim (from this repo)
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1  # copies to %LOCALAPPDATA%\HeyLink
 cargo install --path .\agent                                   # Rust install into the cargo bin dir
@@ -72,18 +73,19 @@ Public downloads: https://github.com/geethudinoyt/heylink/releases
 (`heylink.exe`, `HeyLink-release.apk`, `HeyLink-release.aab`).
 
 `dist\` holds the ready-made products: `heylink.exe`, `HeyLink-release.apk`
-(sideload) and `HeyLink-release.aab` (Play Store upload). Publishing needs
-your own accounts:
+(sideload) and `HeyLink-release.aab` (Play Store upload).
+
+- npm: `heylink@0.1.0` is published -> `npm install -g heylink`
+- GitHub release: https://github.com/geethudinoyt/heylink/releases
+- Play Store: upload `dist\HeyLink-release.aab` from a developer account.
+
+To publish a new npm version, bump the version in
+`packaging/npm/package.json`, then:
 
 ```powershell
 cd packaging\npm
-npm login
-npm publish --access public        # the "heylink" name is currently free on npm
+npm publish --access public
 ```
-
-Play Store: with a developer account, upload `dist\HeyLink-release.aab` in the
-Play Console. There is no public download URL yet, so `curl | bash` installs,
-winget, Homebrew and AUR are not available.
 
 ## Quick start (Windows)
 
